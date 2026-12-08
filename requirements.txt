@@ -1,6 +1,6 @@
 os
 requests
-dotenv
+python-dotenv
 fastapi
 pydantic
 slowapi
