@@ -120,7 +120,7 @@ if search:
             with st.spinner("Retrieving vehicle information..."):
 
                 response1 = requests.post(
-                    "http://localhost:8000/vehicle/make",
+                    "https://carlookup-dvla.onrender.com/vehicle/make",
                     json={"registration": reg},
                     timeout=10
                 )
@@ -128,7 +128,7 @@ if search:
                 text1 = response1.json()
 
                 response2 = requests.post(
-                    "http://localhost:8000/vehicle/colour",
+                    "https://carlookup-dvla.onrender.com/vehicle/colour",
                     json={"registration": reg},
                     timeout=10
                 )
@@ -136,7 +136,7 @@ if search:
                 text2 = response2.json()
 
                 response3 = requests.post(
-                    "http://localhost:8000/vehicle/fuel",
+                    "https://carlookup-dvla.onrender.com/vehicle/fuel",
                     json={"registration": reg},
                     timeout=10
                 )
@@ -144,7 +144,7 @@ if search:
                 text3 = response3.json()
 
                 response4 = requests.post(
-                    "http://localhost:8000/vehicle/year",
+                    "https://carlookup-dvla.onrender.com/vehicle/year",
                     json={"registration": reg},
                     timeout=10
                 )
@@ -152,7 +152,7 @@ if search:
                 text4 = response4.json()
 
                 response5 = requests.post(
-                    "http://localhost:8000/vehicle/tax_status",
+                    "https://carlookup-dvla.onrender.com/tax_status",
                     json={"registration": reg},
                     timeout=10
                 )
