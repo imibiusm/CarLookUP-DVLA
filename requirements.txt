@@ -1,10 +1,7 @@
-
 requests
 python-dotenv
 fastapi
 pydantic
 slowapi
-http
-requests
+uvicorn
 streamlit
-
