@@ -152,7 +152,7 @@ if search:
                 text4 = response4.json()
 
                 response5 = requests.post(
-                    "https://carlookup-dvla.onrender.com/tax_status",
+                    "https://carlookup-dvla.onrender.com/vehicle/tax_status",
                     json={"registration": reg},
                     timeout=10
                 )
