@@ -232,7 +232,7 @@ if search:
             st.markdown(f"""
             <div class="vehicle-card">
                 <div class="vehicle-label">Tax Status</div>
-                <div class="vehicle-value">{text6.get('vehicle_emission', 'Unknown')}</div>
+                <div class="vehicle-value">{text6.get('euro_emission', 'Unknown')}</div>
             </div>
             """, unsafe_allow_html=True)
         
