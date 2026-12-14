@@ -160,7 +160,7 @@ if search:
                 text5 = response5.json()
 
                 response6 = requests.post(
-                    "http://127.0.0.1:8000/vehicle/euro_status",
+                    "https://carlookup-dvla.onrender.com/vehicle/euro_status",
                     json={"registration": reg},
                     timeout=10
                 )
@@ -228,6 +228,13 @@ if search:
             <div class="vehicle-card">
                 <div class="vehicle-label">Tax Status</div>
                 <div class="vehicle-value">{text5.get('tax_status', 'Unknown')}</div>
+            </div>
+            """, unsafe_allow_html=True)
+
+            st.markdown(f"""
+            <div class="vehicle-card">
+                <div class="vehicle-label">Tax Status</div>
+                <div class="vehicle-value">{text6.get('euro_status', 'Unknown')}</div>
             </div>
             """, unsafe_allow_html=True)
         
