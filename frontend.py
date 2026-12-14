@@ -160,10 +160,11 @@ if search:
                 text5 = response5.json()
 
                 response6 = requests.post(
-                    "https://carlookup-dvla.onrender.com/vehicle/vehicle_emission"
+                    "https://carlookup-dvla.onrender.com/vehicle/vehicle/euro_mission"
                 )
                 response6.raise_for_status()
                 text6 = response6.json()
+
 
             st.success("Vehicle information retrieved!")
 
