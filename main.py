@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
+from fastapi.middleware.cors import CORSMiddleware
 
 limiter = Limiter(key_func=get_remote_address)
 app = FastAPI(
@@ -18,6 +19,18 @@ app = FastAPI(
     description="Retrieve UK vehicle information using DVLA (Driving Vehicle Licensing Agency).",
     version="1.0.0"
 )
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
@@ -482,4 +495,3 @@ async def get_euro_status(vehicle_request: VehicleRequest, request: Request):
                 status_code=502,
                 detail="Could not connect to DVLA"
             )
-
