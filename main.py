@@ -39,7 +39,7 @@ class VehicleRequest(BaseModel):
 @app.get("/")
 @limiter.limit("10/minute")
 async def root(request: Request):
-    return {"message": "Welcome to the DVLA Vehicle API. Use the /vehicle endpoint to retrieve vehicle information."}
+    return {"message": "Running: CarLookUP (Version 2.10): Credits: DVLA for the API, Ibrahim for the website."}
 
 
 @app.post("/vehicle")
@@ -482,20 +482,4 @@ async def get_euro_status(vehicle_request: VehicleRequest, request: Request):
                 status_code=502,
                 detail="Could not connect to DVLA"
             )
-@app.get("/health")
-@limiter.limit("10/minute")
-async def health_check(request: Request):
-    return {"status": "healthy"}
 
-@app.get("/version")
-@limiter.limit("10/minute")
-async def version_check(request: Request):
-    return {"version": "1.0.0"}
-
-@app.get("/credits")
-@limiter.limit("10/minute")
-async def credits(request: Request):
-    return {
-        "credits": "This API uses the DVLA Vehicle Enquiry API to retrieve vehicle information. "
-                   "All data is provided by the UK Government and is subject to their terms and conditions."
-    }
