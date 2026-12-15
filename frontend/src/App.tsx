@@ -67,6 +67,7 @@ function App() {
       "engine_capacity",
       "tax_status",
       "euro_status",
+      "emission"
     ];
 
     try {
@@ -105,6 +106,7 @@ function App() {
         engine_capacity: results[4].engine_capacity,
         tax_status: results[5].tax_status,
         euro_status: results[6].euro_status,
+        co2_emissions: results[7]["CO2 emission"],
       });
     } catch (err) {
       setError(

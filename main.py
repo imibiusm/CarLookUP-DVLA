@@ -495,3 +495,58 @@ async def get_euro_status(vehicle_request: VehicleRequest, request: Request):
                 status_code=502,
                 detail="Could not connect to DVLA"
             )
+
+@app.post("/vehicle/emission")
+@limiter.limit("10/minute")
+async def get_emission(vehicle_request: VehicleRequest, request: Request):
+    headers = {
+            "x-api-key": API_KEY,
+            "Content-Type": "application/json"
+        }
+
+    payload = {
+        "registrationNumber": vehicle_request.registration.replace(" ", "").upper()
+    }
+
+    try:
+        response = requests.post(
+            DVLA_URL,
+            headers=headers,
+            json=payload,
+            timeout=15
+        )
+
+        if response.status_code == 404:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Vehicle not found"
+                )
+    
+        response.raise_for_status()
+    
+        vehicle = response.json()
+
+        return {
+            "registration": vehicle.get("registrationNumber"),
+            "CO2 emission": vehicle.get("co2Emissions"),
+         }
+
+    
+    except requests.exceptions.Timeout:
+            raise HTTPException(
+                status_code=504,
+                detail="DVLA request timed out"
+            )
+    
+    except requests.exceptions.HTTPError:
+            raise HTTPException(
+                status_code=502,
+                detail=f"DVLA API error: {response.status_code}"
+            )
+    
+    except requests.exceptions.RequestException:
+            raise HTTPException(
+                status_code=502,
+                detail="Could not connect to DVLA"
+            )
+
