@@ -291,6 +291,7 @@ function App() {
 
       <footer className="border-t border-white/10 py-8 text-center text-sm text-slate-500">
         CarLookUP · Vehicle information lookup
+        DVLA · For the  VSE API.
       </footer>
     </main>
   );
