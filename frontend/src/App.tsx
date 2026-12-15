@@ -365,7 +365,11 @@ function App() {
       <nav className="border-b border-white/10">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-6 py-5">
           <div className="rounded-xl bg-blue-600 p-2">
-            <CarFront className="h-6 w-6" />
+            <img
+              src="/logo.png"
+              alt="CarLookUP logo"
+              className="h-8 w-8 object-contain"
+            />
           </div>
 
           <span className="text-xl font-bold tracking-tight">
