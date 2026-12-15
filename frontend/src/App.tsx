@@ -12,6 +12,7 @@ import {
   Loader2,
   Leaf,
   FileDown,
+  GitCompareArrows,
 } from "lucide-react";
 
 import jsPDF from "jspdf";
@@ -40,11 +41,60 @@ type Vehicle = {
 };
 
 const API_URL = "http://127.0.0.1:8000";
+const VEHICLE_ENDPOINTS = [
+  "make",
+  "colour",
+  "fuel",
+  "year",
+  "engine_capacity",
+  "tax_status",
+  "euro_status",
+  "emission",
+];
+
+async function fetchVehicleData(registration: string): Promise<Vehicle> {
+  const responses = await Promise.all(
+    VEHICLE_ENDPOINTS.map((endpoint) =>
+      fetch(`${API_URL}/vehicle/${endpoint}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ registration }),
+      })
+    )
+  );
+
+  const results = await Promise.all(
+    responses.map(async (response) => {
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.detail || "Unable to retrieve vehicle information."
+        );
+      }
+
+      return data;
+    })
+  );
+
+  return {
+    registration,
+    make: results[0].make,
+    colour: results[1].colour,
+    fuel: results[2].fuel,
+    year: results[3].year,
+    engine_capacity: results[4].engine_capacity,
+    tax_status: results[5].tax_status,
+    euro_status: results[6].euro_status,
+    co2_emissions: results[7]["CO2 emission"],
+  };
+}
 
 function App() {
   const [registration, setRegistration] = useState("");
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
-
   const [history, setHistory] = useState<string[]>(() => {
     try {
       const savedHistory = localStorage.getItem("vehicleHistory");
@@ -61,11 +111,16 @@ function App() {
       return [];
     }
   });
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Save a successful search to history
+  // Vehicle comparison state
+  const [compareRegistration1, setCompareRegistration1] = useState("");
+  const [compareRegistration2, setCompareRegistration2] = useState("");
+  const [comparison, setComparison] = useState<[Vehicle, Vehicle] | null>(null);
+  const [comparing, setComparing] = useState(false);
+  const [compareError, setCompareError] = useState("");
+
   const saveToHistory = (registrationToSave: string) => {
     setHistory((currentHistory) => {
       const updatedHistory = [
@@ -78,7 +133,6 @@ function App() {
     });
   };
 
-  // Remove an individual registration from history
   const removeFromHistory = (registrationToRemove: string) => {
     setHistory((currentHistory) => {
       const updatedHistory = currentHistory.filter(
@@ -90,13 +144,11 @@ function App() {
     });
   };
 
-  // Clear all search history
   const clearHistory = () => {
     setHistory([]);
     localStorage.removeItem("vehicleHistory");
   };
 
-  // Generate PDF report
   function downloadPDF() {
     if (!vehicle) return;
 
@@ -185,7 +237,6 @@ function App() {
     doc.save(`CarLookUP-${vehicle.registration || "Vehicle"}.pdf`);
   }
 
-  // Search for a vehicle
   async function searchVehicle(
     e?: FormEvent<HTMLFormElement>,
     registrationToSearch?: string
@@ -203,57 +254,9 @@ function App() {
     setError("");
     setVehicle(null);
 
-    const endpoints = [
-      "make",
-      "colour",
-      "fuel",
-      "year",
-      "engine_capacity",
-      "tax_status",
-      "euro_status",
-      "emission",
-    ];
-
     try {
-      const responses = await Promise.all(
-        endpoints.map((endpoint) =>
-          fetch(`${API_URL}/vehicle/${endpoint}`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ registration: reg }),
-          })
-        )
-      );
-
-      const results = await Promise.all(
-        responses.map(async (response) => {
-          const data = await response.json();
-
-          if (!response.ok) {
-            throw new Error(
-              data.detail || "Unable to retrieve vehicle information."
-            );
-          }
-
-          return data;
-        })
-      );
-
-      setVehicle({
-        registration: reg,
-        make: results[0].make,
-        colour: results[1].colour,
-        fuel: results[2].fuel,
-        year: results[3].year,
-        engine_capacity: results[4].engine_capacity,
-        tax_status: results[5].tax_status,
-        euro_status: results[6].euro_status,
-        co2_emissions: results[7]["CO2 emission"],
-      });
-
-      // Save the registration only after all vehicle requests succeed.
+      const vehicleData = await fetchVehicleData(reg);
+      setVehicle(vehicleData);
       saveToHistory(reg);
       setRegistration(reg);
     } catch (err) {
@@ -267,7 +270,49 @@ function App() {
     }
   }
 
-  // Vehicle detail cards
+  // Fetch both vehicles and prepare the comparison
+  async function compareVehicles(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    const reg1 = compareRegistration1.trim().toUpperCase();
+    const reg2 = compareRegistration2.trim().toUpperCase();
+
+    if (!reg1 || !reg2) {
+      setCompareError("Enter both vehicle registrations to compare.");
+      return;
+    }
+
+    if (reg1 === reg2) {
+      setCompareError("Enter two different vehicle registrations.");
+      return;
+    }
+
+    setComparing(true);
+    setCompareError("");
+    setComparison(null);
+
+    try {
+      const [vehicle1, vehicle2] = await Promise.all([
+        fetchVehicleData(reg1),
+        fetchVehicleData(reg2),
+      ]);
+
+      setComparison([vehicle1, vehicle2]);
+      saveToHistory(reg1);
+      saveToHistory(reg2);
+      setCompareRegistration1(reg1);
+      setCompareRegistration2(reg2);
+    } catch (err) {
+      setCompareError(
+        err instanceof Error
+          ? err.message
+          : "Unable to compare these vehicles. Please try again."
+      );
+    } finally {
+      setComparing(false);
+    }
+  }
+
   const details = vehicle
     ? [
         { label: "Make", value: vehicle.make, icon: CarFront },
@@ -293,6 +338,26 @@ function App() {
       ]
     : [];
 
+  const comparisonRows = [
+    { label: "Make", getValue: (v: Vehicle) => v.make },
+    { label: "Colour", getValue: (v: Vehicle) => v.colour },
+    { label: "Fuel type", getValue: (v: Vehicle) => v.fuel },
+    { label: "Year", getValue: (v: Vehicle) => v.year },
+    {
+      label: "Engine capacity",
+      getValue: (v: Vehicle) =>
+        v.engine_capacity !== undefined ? `${v.engine_capacity} cc` : undefined,
+    },
+    {
+      label: "CO₂ emissions",
+      getValue: (v: Vehicle) =>
+        v.co2_emissions !== undefined ? `${v.co2_emissions} g/km` : undefined,
+    },
+    { label: "Tax status", getValue: (v: Vehicle) => v.tax_status },
+    { label: "Euro status", getValue: (v: Vehicle) => v.euro_status },
+    { label: "MOT status", getValue: (v: Vehicle) => v.mot_status },
+  ];
+
   return (
     <main className="min-h-screen bg-slate-950 text-white">
       <nav className="border-b border-white/10">
@@ -314,9 +379,7 @@ function App() {
 
         <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">
           Everything about your
-          <span className="block text-blue-400">
-            vehicle, in one place.
-          </span>
+          <span className="block text-blue-400">vehicle, in one place.</span>
         </h1>
 
         <p className="mx-auto mt-6 max-w-xl text-slate-400">
@@ -349,13 +412,96 @@ function App() {
           </Button>
         </form>
 
+        {/* Vehicle comparison */}
+        <Card className="mx-auto mt-8 max-w-3xl border-white/10 bg-slate-900 text-left text-white">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-xl">
+              <GitCompareArrows className="text-blue-400" />
+              Compare two vehicles
+            </CardTitle>
+            <p className="text-sm text-slate-400">
+              Enter two UK registrations to compare their specifications side by
+              side.
+            </p>
+          </CardHeader>
+
+          <CardContent>
+            <form onSubmit={compareVehicles} className="grid gap-3 sm:grid-cols-2">
+              <Input
+                value={compareRegistration1}
+                onChange={(e) => setCompareRegistration1(e.target.value)}
+                placeholder="First registration"
+                aria-label="First vehicle registration"
+                className="h-12 border-white/10 bg-white text-black uppercase placeholder:normal-case placeholder:text-slate-500"
+              />
+              <Input
+                value={compareRegistration2}
+                onChange={(e) => setCompareRegistration2(e.target.value)}
+                placeholder="Second registration"
+                aria-label="Second vehicle registration"
+                className="h-12 border-white/10 bg-white text-black uppercase placeholder:normal-case placeholder:text-slate-500"
+              />
+              <Button
+                type="submit"
+                disabled={comparing}
+                className="h-12 bg-blue-600 hover:bg-blue-700 sm:col-span-2"
+              >
+                {comparing ? (
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                ) : (
+                  <GitCompareArrows className="mr-2 h-5 w-5" />
+                )}
+                {comparing ? "Comparing vehicles..." : "Compare vehicles"}
+              </Button>
+            </form>
+
+            {compareError && (
+              <p className="mt-4 text-sm text-red-400">{compareError}</p>
+            )}
+
+            {comparison && (
+              <div className="mt-6 overflow-hidden rounded-xl border border-white/10">
+                <div className="grid grid-cols-3 bg-slate-950 p-3 text-center">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                    Specification
+                  </p>
+                  <p className="break-words font-mono text-sm font-bold text-blue-300">
+                    {comparison[0].registration}
+                  </p>
+                  <p className="break-words font-mono text-sm font-bold text-blue-300">
+                    {comparison[1].registration}
+                  </p>
+                </div>
+
+                {comparisonRows.map((row, index) => (
+                  <div
+                    key={row.label}
+                    className={`grid grid-cols-3 items-center gap-2 p-3 text-center text-sm ${
+                      index % 2 === 0 ? "bg-slate-800/70" : "bg-slate-900"
+                    }`}
+                  >
+                    <span className="text-left font-medium text-slate-400">
+                      {row.label}
+                    </span>
+                    <span className="break-words font-semibold">
+                      {row.getValue(comparison[0]) ?? "Not available"}
+                    </span>
+                    <span className="break-words font-semibold">
+                      {row.getValue(comparison[1]) ?? "Not available"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         {/* Search history */}
         {history.length > 0 && (
           <Card className="mx-auto mt-8 max-w-xl border-white/10 bg-slate-900 text-left text-white">
             <CardHeader>
               <div className="flex items-center justify-between gap-3">
                 <CardTitle className="text-lg">Recent Searches</CardTitle>
-
                 <Button
                   type="button"
                   variant="ghost"
@@ -392,7 +538,6 @@ function App() {
                     >
                       Search again
                     </Button>
-
                     <Button
                       type="button"
                       variant="ghost"
@@ -454,10 +599,7 @@ function App() {
                       <span className="font-semibold">MOT status</span>
                     </div>
 
-                    <Badge
-                      variant="outline"
-                      className="border-white/30 text-white"
-                    >
+                    <Badge variant="outline" className="border-white/30 text-white">
                       {vehicle.mot_status || "Not available"}
                     </Badge>
                   </div>
@@ -468,10 +610,7 @@ function App() {
                       <span className="font-semibold">Tax status</span>
                     </div>
 
-                    <Badge
-                      variant="outline"
-                      className="border-white/30 text-white"
-                    >
+                    <Badge variant="outline" className="border-white/30 text-white">
                       {vehicle.tax_status || "Not available"}
                     </Badge>
                   </div>
@@ -482,10 +621,7 @@ function App() {
                       <span className="font-semibold">Euro status</span>
                     </div>
 
-                    <Badge
-                      variant="outline"
-                      className="border-white/30 text-white"
-                    >
+                    <Badge variant="outline" className="border-white/30 text-white">
                       {vehicle.euro_status || "Not available"}
                     </Badge>
                   </div>
