@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import type { FormEvent } from "react";
 
@@ -12,12 +11,10 @@ import {
   Gauge,
   Loader2,
   Leaf,
-  FileDown
+  FileDown,
 } from "lucide-react";
 
 import jsPDF from "jspdf";
-
-
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,75 +44,135 @@ const API_URL = "http://127.0.0.1:8000";
 function App() {
   const [registration, setRegistration] = useState("");
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
+
+  const [history, setHistory] = useState<string[]>(() => {
+    try {
+      const savedHistory = localStorage.getItem("vehicleHistory");
+      const parsedHistory: unknown = savedHistory
+        ? JSON.parse(savedHistory)
+        : [];
+
+      return Array.isArray(parsedHistory)
+        ? parsedHistory.filter(
+            (item): item is string => typeof item === "string"
+          )
+        : [];
+    } catch {
+      return [];
+    }
+  });
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-function downloadPDF() {
-  if (!vehicle) return;
+  // Save a successful search to history
+  const saveToHistory = (registrationToSave: string) => {
+    setHistory((currentHistory) => {
+      const updatedHistory = [
+        registrationToSave,
+        ...currentHistory.filter((item) => item !== registrationToSave),
+      ].slice(0, 10);
 
-  const doc = new jsPDF();
+      localStorage.setItem("vehicleHistory", JSON.stringify(updatedHistory));
+      return updatedHistory;
+    });
+  };
 
-  // Header
-  doc.setFillColor(15, 23, 42);
-  doc.rect(0, 0, 210, 40, "F");
+  // Remove an individual registration from history
+  const removeFromHistory = (registrationToRemove: string) => {
+    setHistory((currentHistory) => {
+      const updatedHistory = currentHistory.filter(
+        (item) => item !== registrationToRemove
+      );
 
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(22);
-  doc.setFont("helvetica", "bold");
-  doc.text("CarLookUP", 20, 20);
+      localStorage.setItem("vehicleHistory", JSON.stringify(updatedHistory));
+      return updatedHistory;
+    });
+  };
 
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "normal");
-  doc.text("VEHICLE INFORMATION REPORT", 20, 29);
+  // Clear all search history
+  const clearHistory = () => {
+    setHistory([]);
+    localStorage.removeItem("vehicleHistory");
+  };
 
-  // Registration
-  doc.setTextColor(30, 41, 59);
-  doc.setFontSize(18);
-  doc.setFont("helvetica", "bold");
-  doc.text(vehicle.registration || registration.toUpperCase(), 20, 55);
+  // Generate PDF report
+  function downloadPDF() {
+    if (!vehicle) return;
 
-  doc.setFontSize(11);
-  doc.setFont("helvetica", "normal");
-  doc.text("Vehicle specifications", 20, 68);
+    const doc = new jsPDF();
 
-  // Vehicle details
-  const details = [
-    ["Make", vehicle.make],
-    ["Colour", vehicle.colour],
-    ["Fuel type", vehicle.fuel],
-    ["Year", vehicle.year],
-    ["Engine capacity", vehicle.engine_capacity ? `${vehicle.engine_capacity} cc` : undefined],
-    ["CO2 emissions", vehicle.co2_emissions !== undefined ? `${vehicle.co2_emissions} g/km` : undefined],
-    ["Tax status", vehicle.tax_status],
-    ["Euro status", vehicle.euro_status],
-  ];
+    // Header
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, 210, 40, "F");
 
-  let y = 85;
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(22);
+    doc.setFont("helvetica", "bold");
+    doc.text("CarLookUP", 20, 20);
 
-  details.forEach(([label, value]) => {
-    if (value === undefined || value === null || value === "") return;
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.text("VEHICLE INFORMATION REPORT", 20, 29);
+
+    // Registration
+    doc.setTextColor(30, 41, 59);
+    doc.setFontSize(18);
+    doc.setFont("helvetica", "bold");
+    doc.text(vehicle.registration || registration.toUpperCase(), 20, 55);
+
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "normal");
+    doc.text("Vehicle specifications", 20, 68);
+
+    // Vehicle details
+    const pdfDetails: [string, string | number | undefined][] = [
+      ["Make", vehicle.make],
+      ["Colour", vehicle.colour],
+      ["Fuel type", vehicle.fuel],
+      ["Year", vehicle.year],
+      [
+        "Engine capacity",
+        vehicle.engine_capacity !== undefined
+          ? `${vehicle.engine_capacity} cc`
+          : undefined,
+      ],
+      [
+        "CO2 emissions",
+        vehicle.co2_emissions !== undefined
+          ? `${vehicle.co2_emissions} g/km`
+          : undefined,
+      ],
+      ["Tax status", vehicle.tax_status],
+      ["Euro status", vehicle.euro_status],
+    ];
+
+    let y = 85;
+
+    pdfDetails.forEach(([label, value]) => {
+      if (value === undefined || value === null || value === "") return;
+
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(71, 85, 105);
+      doc.text(`${label}:`, 20, y);
+
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(15, 23, 42);
+      doc.text(String(value), 75, y);
+
+      y += 12;
+    });
+
+    // MOT status
+    y += 8;
 
     doc.setFont("helvetica", "bold");
-    doc.setTextColor(71, 85, 105);
-    doc.text(`${label}:`, 20, y);
+    doc.text("MOT status", 20, y);
 
     doc.setFont("helvetica", "normal");
-    doc.setTextColor(15, 23, 42);
-    doc.text(String(value), 75, y);
+    doc.text(vehicle.mot_status || "Not available", 75, y);
 
-    y += 12;
-  });
-
-  // MOT status
-  y += 8;
-
-  doc.setFont("helvetica", "bold");
-  doc.text("MOT status", 20, y);
-
-  doc.setFont("helvetica", "normal");
-  doc.text(vehicle.mot_status || "Not available", 75, y);
-
-  // Footer
+    // Footer
     doc.setFontSize(9);
     doc.setTextColor(120, 120, 120);
     doc.text(
@@ -128,10 +185,14 @@ function downloadPDF() {
     doc.save(`CarLookUP-${vehicle.registration || "Vehicle"}.pdf`);
   }
 
-  async function searchVehicle(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  // Search for a vehicle
+  async function searchVehicle(
+    e?: FormEvent<HTMLFormElement>,
+    registrationToSearch?: string
+  ) {
+    e?.preventDefault();
 
-    const reg = registration.trim().toUpperCase();
+    const reg = (registrationToSearch ?? registration).trim().toUpperCase();
 
     if (!reg) {
       setError("Please enter a vehicle registration.");
@@ -150,7 +211,7 @@ function downloadPDF() {
       "engine_capacity",
       "tax_status",
       "euro_status",
-      "emission"
+      "emission",
     ];
 
     try {
@@ -191,6 +252,10 @@ function downloadPDF() {
         euro_status: results[6].euro_status,
         co2_emissions: results[7]["CO2 emission"],
       });
+
+      // Save the registration only after all vehicle requests succeed.
+      saveToHistory(reg);
+      setRegistration(reg);
     } catch (err) {
       setError(
         err instanceof Error
@@ -202,6 +267,7 @@ function downloadPDF() {
     }
   }
 
+  // Vehicle detail cards
   const details = vehicle
     ? [
         { label: "Make", value: vehicle.make, icon: CarFront },
@@ -210,16 +276,18 @@ function downloadPDF() {
         { label: "Year", value: vehicle.year, icon: CalendarDays },
         {
           label: "Engine capacity",
-          value: vehicle.engine_capacity
-            ? `${vehicle.engine_capacity} cc`
-            : undefined,
+          value:
+            vehicle.engine_capacity !== undefined
+              ? `${vehicle.engine_capacity} cc`
+              : undefined,
           icon: Gauge,
         },
         {
           label: "CO₂ emissions",
-          value: vehicle.co2_emissions
-            ? `${vehicle.co2_emissions} g/km`
-            : undefined,
+          value:
+            vehicle.co2_emissions !== undefined
+              ? `${vehicle.co2_emissions} g/km`
+              : undefined,
           icon: Gauge,
         },
       ]
@@ -281,9 +349,67 @@ function downloadPDF() {
           </Button>
         </form>
 
-        {error && (
-          <p className="mt-5 text-sm text-red-400">{error}</p>
+        {/* Search history */}
+        {history.length > 0 && (
+          <Card className="mx-auto mt-8 max-w-xl border-white/10 bg-slate-900 text-left text-white">
+            <CardHeader>
+              <div className="flex items-center justify-between gap-3">
+                <CardTitle className="text-lg">Recent Searches</CardTitle>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearHistory}
+                  className="text-slate-300 hover:bg-slate-800 hover:text-white"
+                >
+                  Clear history
+                </Button>
+              </div>
+            </CardHeader>
+
+            <CardContent className="space-y-3">
+              {history.map((reg) => (
+                <div
+                  key={reg}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-slate-950 p-3"
+                >
+                  <span className="font-mono font-semibold tracking-wider">
+                    {reg}
+                  </span>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={loading}
+                      className="border-white/20 bg-white text-black hover:bg-slate-200"
+                      onClick={() => {
+                        setRegistration(reg);
+                        void searchVehicle(undefined, reg);
+                      }}
+                    >
+                      Search again
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeFromHistory(reg)}
+                      className="text-slate-400 hover:bg-slate-800 hover:text-white"
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
         )}
+
+        {error && <p className="mt-5 text-sm text-red-400">{error}</p>}
 
         {vehicle && (
           <div className="mt-12 text-left">
@@ -311,12 +437,10 @@ function downloadPDF() {
                       >
                         <Icon className="mb-3 h-5 w-5 text-blue-400" />
 
-                        <p className="text-sm text-slate-400">
-                          {item.label}
-                        </p>
+                        <p className="text-sm text-slate-400">{item.label}</p>
 
                         <p className="mt-1 font-semibold">
-                          {item.value || "Not available"}
+                          {item.value ?? "Not available"}
                         </p>
                       </div>
                     );
@@ -334,7 +458,7 @@ function downloadPDF() {
                       variant="outline"
                       className="border-white/30 text-white"
                     >
-                      Not available
+                      {vehicle.mot_status || "Not available"}
                     </Badge>
                   </div>
 
@@ -366,15 +490,17 @@ function downloadPDF() {
                     </Badge>
                   </div>
                 </div>
+
                 <div className="mt-8 flex justify-center">
-                    <Button
-                      onClick={downloadPDF}
-                      className="h-12 bg-blue-600 px-8 hover:bg-blue-700"
-                    >
-                      <FileDown className="mr-2 h-5 w-5" />
-                      Download PDF Report
-                    </Button>
-                  </div>
+                  <Button
+                    type="button"
+                    onClick={downloadPDF}
+                    className="h-12 bg-blue-600 px-8 hover:bg-blue-700"
+                  >
+                    <FileDown className="mr-2 h-5 w-5" />
+                    Download PDF Report
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           </div>
@@ -383,7 +509,8 @@ function downloadPDF() {
 
       <footer className="border-t border-white/10 py-8 text-center text-sm text-slate-500">
         CarLookUP · Vehicle information lookup
-        DVLA · For the  VSE API.
+        <br />
+        DVLA · For the VSE API.
       </footer>
     </main>
   );
