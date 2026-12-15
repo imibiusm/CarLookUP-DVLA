@@ -40,7 +40,9 @@ type Vehicle = {
   euro_status?: string;
 };
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = import.meta.env.DEV
+  ? "http://127.0.0.1:8000"
+  : "https://carlookup-dvla.onrender.com";
 const VEHICLE_ENDPOINTS = [
   "make",
   "colour",
